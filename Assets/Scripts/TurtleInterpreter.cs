@@ -17,14 +17,14 @@ public class TurtleInterpreter : MonoBehaviour
         public Vector3 Up      => localRotation * Vector3.up;
     }
 
-    // Interpreta a palavra da Fase 2 usando os parâmetros do SimulationConfig e constrói a cena via SceneBuilder
+    // interpreta a palavra da Fase 2 usando os parâmetros do SimulationConfig e constrói a cena via SceneBuilder
     public void Interpret(List<Symbol> word, SimulationConfig config, Transform rootFrame, SceneBuilder sceneBuilder)
     {
         if (word == null || config == null || rootFrame == null || sceneBuilder == null) return;
 
         Stack<TurtleState> stateStack = new Stack<TurtleState>();
 
-        // Estado inicial (Secção 1.1): origem de rootFrame, h = z, l = -x, u = y
+        // estado inicial: origem de rootFrame, h = z, l = -x, u = y
         TurtleState state = new TurtleState
         {
             localPosition = Vector3.zero,
@@ -41,42 +41,42 @@ public class TurtleInterpreter : MonoBehaviour
         {
             switch (symbol.Id)
             {
-                // --- 1.2.1 Estado da Tartaruga ---
+                // estado da tartaruga ---
                 case "ff":
                     state.localPosition += state.Heading * c;
                     break;
 
-                case "y+": // Vira para a direita a radianos (em torno de u)
+                case "y+": // vira para a direita a radianos (em torno de u)
                     state.localRotation *= Quaternion.AngleAxis(angleDeg, Vector3.up);
                     break;
 
-                case "y-": // Vira para a esquerda a radianos (em torno de u)
+                case "y-": // vira para a esquerda a radianos (em torno de u)
                     state.localRotation *= Quaternion.AngleAxis(-angleDeg, Vector3.up);
                     break;
 
-                case "x+": // Inclina para baixo a radianos (em torno de l)
+                case "x+": // inclina para baixo a radianos (em torno de l)
                     state.localRotation *= Quaternion.AngleAxis(angleDeg, Vector3.right);
                     break;
 
-                case "x-": // Inclina para cima a radianos (em torno de l)
+                case "x-": // inclina para cima a radianos (em torno de l)
                     state.localRotation *= Quaternion.AngleAxis(-angleDeg, Vector3.right);
                     break;
 
-                case "z+": // Rola para a esquerda a radianos (em torno de h)
+                case "z+": // rola para a esquerda a radianos (em torno de h)
                     state.localRotation *= Quaternion.AngleAxis(angleDeg, Vector3.forward);
                     break;
 
-                case "z-": // Rola para a direita a radianos (em torno de h)
+                case "z-": // rola para a direita a radianos (em torno de h)
                     state.localRotation *= Quaternion.AngleAxis(-angleDeg, Vector3.forward);
                     break;
 
-                // --- 1.2.2 Tartaruga e Sistemas de Referência ---
+                // Tartaruga e Sistemas de Referência --- //
                 case "[":
                 case "[_":
-                    // Guarda estado atual e Fa na pilha
+                    // guarda estado atual e Fa na pilha
                     stateStack.Push(state);
 
-                    // Cria novo sistema de referência Fn
+                    // cria novo sistema de referência Fn
                     GameObject newFrameObj = new GameObject("RefFrame_Fn");
                     Transform newFrame = newFrameObj.transform;
 
@@ -89,16 +89,16 @@ public class TurtleInterpreter : MonoBehaviour
                     }
                     else
                     {
-                        // Se não houver astro anterior em Fa, posiciona diretamente no referencial Fa
+                        // se não houver astro anterior em Fa, posiciona diretamente no referencial Fa
                         newFrame.SetParent(state.currentFrame, worldPositionStays: false);
                         newFrame.localPosition = state.localPosition;
                         newFrame.localRotation = state.localRotation;
                     }
 
-                    // Regista no SceneBuilder para ser limpo quando mudar de passo
+                    // regista no SceneBuilder para ser limpo quando mudar de passo
                     sceneBuilder.RegisterSpawnedObject(newFrameObj);
 
-                    // Reinicia tartaruga no novo referencial Fn
+                    // reinicia tartaruga no novo referencial Fn
                     state = new TurtleState
                     {
                         localPosition = Vector3.zero,
@@ -117,7 +117,7 @@ public class TurtleInterpreter : MonoBehaviour
                     }
                     break;
 
-                // --- 1.2.3 Objetos Estelares ---
+                // --- Objetos Estelares --- //
                 case "Nv":
                 case "Eb":
                 case "Ea":
@@ -135,7 +135,7 @@ public class TurtleInterpreter : MonoBehaviour
                         state.localRotation
                     );
 
-                    // Guarda o último astro sólido criado neste referencial (ignora nuvens e anéis)
+                    // guarda o último astro sólido criado neste referencial (ignora nuvens e anéis)
                     if (createdBody != null && symbol.Id != "Nv" && symbol.Id != "G1" && symbol.Id != "R1")
                     {
                         state.lastBodyInFrame = createdBody;
@@ -147,9 +147,11 @@ public class TurtleInterpreter : MonoBehaviour
                     break;
             }
         }
-    }
+    }   
+}
 
-    //private void Start()
+// -- Código - fase 1 -- //
+//private void Start()
     //{
     //    Interpret(word);
     //}
@@ -204,4 +206,3 @@ public class TurtleInterpreter : MonoBehaviour
     //    // ...and scale it: radius 0.5 * 2 = 1, height 2 * (height / 2) = height.
     //    capsule.transform.localScale = new Vector3(2f, height / 2f, 2f);
     //}
-}

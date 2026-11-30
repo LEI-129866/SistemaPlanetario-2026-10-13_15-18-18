@@ -1,13 +1,14 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
+// controlador principal da simulação do sistema planetário
 public class LSystemTester : MonoBehaviour
 {
     [Header("Configuração da Simulação")]
     [SerializeField] private string configFileName = "exemplo1.txt";
-    [SerializeField] private int lSystemSeed = 42;
-    [SerializeField] private int orbitPhaseSeed = 123;
-    [SerializeField] private bool useRandomInitialPhase = true;
+    [SerializeField] private int lSystemSeed = 42; // seed para a escolha probabilística das produções
+    [SerializeField] private int orbitPhaseSeed = 123; // seed para o ângulo inicial (fase) dos astros na órbita
+    [SerializeField] private bool useRandomInitialPhase = true; // alterna entre fase inicial aleatória ou a zero
 
     [Header("Referências e Controlo Temporal")]
     [SerializeField] private SceneBuilder sceneBuilder;
@@ -19,6 +20,7 @@ public class LSystemTester : MonoBehaviour
     private bool isPlaying = false;
     private float timer = 0f;
 
+    // dados públicos de leitura para sincronização com a interface (UIManager) e física da nave
     public LSystemEngine Engine => engine;
     public SimulationConfig Config => currentConfig;
     public bool IsPlaying => isPlaying;
@@ -29,6 +31,7 @@ public class LSystemTester : MonoBehaviour
 
     void Start()
     {
+        // inicializa o fator de escala temporal global e arranca a simulação no passo 0 (axioma)
         OrbitParent.TimeScaleMultiplier = timeScaleMultiplier;
         ResetSystem();
     }
@@ -51,7 +54,7 @@ public class LSystemTester : MonoBehaviour
                 }
                 else
                 {
-                    Pause(); // para automaticamente ao chegar ao fim da evolução
+                    Pause(); // pausa automaticamente ao chegar ao fim da evolução
                 }
             }
         }
@@ -82,7 +85,7 @@ public class LSystemTester : MonoBehaviour
         }
     }
 
-    // reinicia a simulação para o passo 0, recarregando a configuração e aplicando as sementes atuais
+    // reinicia a simulação para o passo 0, recarregando a configuração e aplicando as seeds atuais
     public void ResetSystem()
     {
         Pause();
@@ -91,19 +94,23 @@ public class LSystemTester : MonoBehaviour
         UpdateVisuals();
     }
 
-    // métodos para alterar as sementes e o modo de fase inicial a partir da UI
+    // métodos para alterar as seeds e o modo de fase inicial a partir da UI
+    
+    // atualiza a seed do L-System e reinicia a derivação desde o passo 0 para gerar uma nova evolução
     public void SetLSystemSeed(int newSeed)
     {
         lSystemSeed = newSeed;
         ResetSystem();
     }
 
+    // atualiza a semente das fases orbitais iniciais e reconstrói a cena atual
     public void SetOrbitPhaseSeed(int newSeed)
     {
         orbitPhaseSeed = newSeed;
         UpdateVisuals();
     }
 
+    // alterna entre inicializar as órbitas com fase aleatória ou na posição base (fase zero)
     public void SetUseRandomInitialPhase(bool useRandom)
     {
         useRandomInitialPhase = useRandom;

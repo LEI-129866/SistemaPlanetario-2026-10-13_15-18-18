@@ -2,6 +2,7 @@ using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.EventSystems;
 
+// controla a câmara orbital da cena, permitindo alternar entre o sistema planetário e a nave espacial
 public class RotateCamera : MonoBehaviour
 {
     [Header("Alvos da Câmara")]
@@ -16,9 +17,9 @@ public class RotateCamera : MonoBehaviour
     [SerializeField] private float minDist = 3f;
     [SerializeField] private float maxDist = 500f;
 
-    private float yaw;          // ângulo horizontal (em torno do eixo Y)
-    private float pitch = 30f;  // ângulo vertical (em torno do eixo X)
-    private float dist = 30f;   // distância atual da câmara ao alvo
+    private float yaw;          // ângulo horizontal (rotação em torno do eixo Y)
+    private float pitch = 30f;  // ângulo vertical (inclinação em torno do eixo X)
+    private float dist = 30f;   // distância atual da câmara ao alvo focado
 
     public bool IsFollowingSpaceship => followSpaceship;
 
@@ -27,22 +28,24 @@ public class RotateCamera : MonoBehaviour
         Transform activeTarget = GetActiveTarget();
         if (!activeTarget) return;
 
+        // inicializa a distância e os ângulos da câmara com base na sua posição inicial na cena
         dist = Mathf.Clamp(Vector3.Distance(transform.position, activeTarget.position), minDist, maxDist);
         yaw = transform.eulerAngles.y;
         pitch = transform.eulerAngles.x;
     }
 
+    // usa LateUpdate para atualizar a câmara depois de os planetas e a nave concluírem o seu movimento no frame
     void LateUpdate()
     {
         Keyboard kb = Keyboard.current;
         Mouse mouse = Mouse.current;
 
-        // Ignora atalhos de teclado se o utilizador estiver a escrever numa caixa de texto da UI
+        // verifica se o utilizador está a escrever num campo de texto da UI para não disparar atalhos acidentalmente
         bool isTypingInUI = EventSystem.current != null &&
                             EventSystem.current.currentSelectedGameObject != null &&
                             EventSystem.current.currentSelectedGameObject.GetComponent<TMPro.TMP_InputField>() != null;
 
-        // Tecla C alterna entre vista do Sistema Planetário e vista da Nave Espacial
+        // tecla C alterna entre a vista do Sistema Planetário e a vista da Nave Espacial
         if (kb != null && !isTypingInUI && kb.cKey.wasPressedThisFrame)
         {
             ToggleTarget();
@@ -51,7 +54,7 @@ public class RotateCamera : MonoBehaviour
         Transform activeTarget = GetActiveTarget();
         if (!activeTarget) return;
 
-        // 1. Controlo com Rato (funciona em ambos os modos: botão direito para rodar, scroll para zoom)
+        // controlo com Rato (ativo em ambos os modos: botão direito para rodar, roda do rato para zoom)
         if (mouse != null)
         {
             if (mouse.rightButton.isPressed)
@@ -68,7 +71,7 @@ public class RotateCamera : MonoBehaviour
             }
         }
 
-        // 2. Controlo com Teclado (apenas no modo Sistema para não conflituar com o voo da nave)
+        // controlo com Teclado (apenas no modo Sistema, evitando conflitos com os controlos de voo W/A/S/D/Q/E da nave)
         if (kb != null && !followSpaceship && !isTypingInUI)
         {
             if (kb.aKey.isPressed) yaw += rotSpeed * Time.deltaTime;
@@ -80,26 +83,30 @@ public class RotateCamera : MonoBehaviour
             if (kb.eKey.isPressed) dist -= zoomSpeed * Time.deltaTime;
         }
 
+        // limita a inclinação vertical (evita inversão nos polos) e os limites mínimo/máximo de zoom
         pitch = Mathf.Clamp(pitch, -80f, 85f);
         dist = Mathf.Clamp(dist, minDist, maxDist);
 
-        // Posiciona e orienta a câmara em torno do alvo ativo
+        // calcula a orientação e recua 'dist' unidades a partir do ponto focado
         Vector3 focusPoint = activeTarget.position;
         transform.rotation = Quaternion.Euler(pitch, yaw, 0f);
         transform.position = focusPoint - (transform.rotation * Vector3.forward * dist);
     }
 
+    // alterna o alvo ativo entre o centro do sistema e a nave espacial (chamado pela tecla C ou botão da UI)
     public void ToggleTarget()
     {
         if (spaceshipTarget == null) return;
         followSpaceship = !followSpaceship;
     }
 
+    // define diretamente se a câmara deve seguir a nave (true) ou o sistema (false)
     public void SetFollowSpaceship(bool follow)
     {
         followSpaceship = follow && spaceshipTarget != null;
     }
 
+    // devolve o Transform do alvo atualmente selecionado pela câmara
     private Transform GetActiveTarget()
     {
         if (followSpaceship && spaceshipTarget != null)

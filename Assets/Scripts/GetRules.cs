@@ -7,7 +7,8 @@ using UnityEngine;
 
 public class GetRules
 {
-    // símbolos que possuem órbita - exigem uma linha extra (alpha, beta) no ficheiro de configuração
+    // símbolos que possuem órbita e rotação prórpia
+    // exigem uma linha extra (alpha, beta) no ficheiro de configuração
     private static readonly HashSet<string> OrbitingSymbols = new HashSet<string> { "Pc", "Pb", "Pa", "La" };
 
     // lê o ficheiro de configuração e devolve um objeto SimulationConfig completo
@@ -34,9 +35,10 @@ public class GetRules
             }
         }
 
+        // garante que o ficheiro tem no mínimo 8 linhas
         if (lines.Count < 8)
         {
-            Debug.LogError($"Ficheiro de configuração inválido (menos de 8 linhas): {filePath}");
+            // Debug.LogError($"Ficheiro de configuração inválido (menos de 8 linhas): {filePath}");
             return config;
         }
 
@@ -84,16 +86,18 @@ public class GetRules
             // formato esperado: <peso> <Cabeça> -> <Símbolo1> <Símbolo2> ...
             if (tokens.Length < 4 || tokens[2] != "->")
             {
-                Debug.LogWarning($"Formato inesperado na produção (linha {currentLine}): {prodLine}");
+                // Debug.LogWarning($"Formato inesperado na produção (linha {currentLine}): {prodLine}");
                 continue;
             }
 
+            // peso inteiro positivo usado na seleção probabilística (roleta ponderada)
             int weight = int.Parse(tokens[0], CultureInfo.InvariantCulture);
             string head = tokens[1];
 
             List<Symbol> successor = new List<Symbol>();
             int orbitingCount = 0;
 
+            // constrói a lista de símbolos sucessores e contabiliza quantos exigem parâmetros orbitais
             for (int i = 3; i < tokens.Length; i++)
             {
                 string symId = tokens[i];
@@ -113,8 +117,8 @@ public class GetRules
                 string[] orbitTokens = SplitTokens(lines[currentLine++]);
                 if (orbitTokens.Length >= 2)
                 {
-                    float alpha = ParseFloat(orbitTokens[0]);
-                    float beta = ParseFloat(orbitTokens[1]);
+                    float alpha = ParseFloat(orbitTokens[0]); // velocidade angular de rotação própria (rad/s)
+                    float beta = ParseFloat(orbitTokens[1]); // velocidade angular de translação orbital (rad/s)
                     rule.orbitParameters.Add(new OrbitParams(alpha, beta));
                 }
             }
@@ -136,11 +140,14 @@ public class GetRules
         return word;
     }
 
+    // divide uma linha por espaços ignorando separadores consecutivos
     private static string[] SplitTokens(string line)
     {
         return line.Split(new[] { ' ', '\t' }, StringSplitOptions.RemoveEmptyEntries);
     }
 
+    // converte texto para float com InvariantCulture para garantir que o ponto decimal ('.')
+    // é reconhecido corretamente independentemente do idioma do SO
     private static float ParseFloat(string value)
     {
         return float.Parse(value, CultureInfo.InvariantCulture);

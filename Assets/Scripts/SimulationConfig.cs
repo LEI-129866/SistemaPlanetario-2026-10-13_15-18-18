@@ -37,9 +37,9 @@ public class SimulationConfig
 // produção estocástica: <peso> <Cabeça> -> <Corpo>
 public class StochasticRule
 {
-    public int weight;                                         // peso inteiro positivo
-    public string predecessor;                                 // símbolo cabeça (ex: "G1", "R1")
-    public List<Symbol> successor = new List<Symbol>();        // símbolos do corpo da produção
+    public int weight; // peso inteiro positivo
+    public string predecessor; // símbolo cabeça (ex: "G1", "R1")
+    public List<Symbol> successor = new List<Symbol>(); // símbolos do corpo da produção
     public List<OrbitParams> orbitParameters = new List<OrbitParams>(); // pares (alpha, beta) para cada corpo orbital no corpo
 
     public StochasticRule(int weight, string predecessor, List<Symbol> successor)
