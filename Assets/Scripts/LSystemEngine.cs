@@ -31,7 +31,7 @@ public class LSystemEngine
         CheckIfFinished(initialWord);
     }
 
-    // lista de símbolos correspondente ao passo atual
+    // lista de símbolos correspondente ao passo atual da simulação
     public List<Symbol> GetCurrentWord() => history[CurrentStep];
 
     // deriva a palavra seguinte através de regras estocásticas (em paralelo)
@@ -147,7 +147,6 @@ public class LSystemEngine
         return string.Join(" ", word.Select(s => s.ToString()));
     }
 }
-
 
 // -- Código Fase 1 -- //
 

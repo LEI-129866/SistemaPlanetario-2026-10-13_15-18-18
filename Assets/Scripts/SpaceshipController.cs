@@ -1,8 +1,8 @@
 using UnityEngine;
 using UnityEngine.InputSystem;
 
-// Controla o voo da nave espacial e calcula a atração gravitacional newtoniana
-// exercida por todos os corpos celestes (CelestialBody) da cena
+// controla o voo da nave espacial e calcula a atração gravitacional newtoniana
+// exercida por todos os corpos celestes com massa (CelestialBody) presentes na cena
 public class SpaceshipController : MonoBehaviour
 {
     [Header("Referências")]
@@ -10,18 +10,20 @@ public class SpaceshipController : MonoBehaviour
 
     [Header("Configuração de Voo e Posição Inicial")]
     [SerializeField] private Vector3 initialPosition = new Vector3(0f, 10f, -40f);
-    [SerializeField] private float thrustForce = 50f;       // força dos propulsores (N)
-    [SerializeField] private float rotationSpeed = 90f;     // velocidade de rotação (graus/s)
-    [SerializeField] private float minGravityDistance = 2f; // evita divisões por zero perto do centro de um astro
+    [SerializeField] private float thrustForce = 50f; // força base dos propulsores (em Newtons)
+    [SerializeField] private float rotationSpeed = 90f; // velocidade angular de rotação da nave (em graus/s)
+    [SerializeField] private float minGravityDistance = 2f; // distância mínima de segurança para evitar forças infinitas
 
     private Vector3 velocity = Vector3.zero;
     private Vector3 lastGravityForce = Vector3.zero;
 
+    // propriedades públicas para leitura da velocidade e força gravitacional atual (útil para UI ou debug)
     public Vector3 Velocity => velocity;
     public Vector3 LastGravityForce => lastGravityForce;
 
     void Start()
     {
+        // procura automaticamente o LSystemTester na cena caso não tenha sido atribuído no Inspector
         if (lSystemTester == null)
             lSystemTester = FindAnyObjectByType<LSystemTester>();
 
@@ -38,33 +40,37 @@ public class SpaceshipController : MonoBehaviour
             ResetShip();
         }
 
+        // atualiza a orientação da nave em função dos comandos de rotação do teclado
         HandleRotation();
     }
 
+    // usa FixedUpdate para garantir passos de integração física constantes (independentes do FPS)
     void FixedUpdate()
     {
         float G = 6.6743e-11f;
         float shipMass = 1000f;
 
+        // obtém a constante gravitacional (G) e a massa da nave lidas do ficheiro de configuração
         if (lSystemTester != null && lSystemTester.Config != null)
         {
             G = lSystemTester.Config.gravitationalConstant;
-            shipMass = Mathf.Max(0.001f, lSystemTester.Config.spaceshipMass);
+            shipMass = Mathf.Max(0.001f, lSystemTester.Config.spaceshipMass); // Evita divisão por zero
         }
 
-        // força gravitacional resultante de todos os astros com massa na cena
+        // calcula a resultante das forças gravitacionais exercidas pela estrela, planetas e luas
         Vector3 totalGravityForce = ComputeGravitationalForce(G, shipMass);
         lastGravityForce = totalGravityForce;
 
-        // força dos propulsores controlada pelo utilizador
+        // calcula a força de propulsão aplicada pelo jogador
         Vector3 thrust = ComputeThrustForce();
 
-        // segunda Lei de Newton (F = m * a) e integração de Euler
+        // Segunda Lei de Newton (a = F_resultante / m) e integração de Euler para velocidade e posição
         Vector3 acceleration = (totalGravityForce + thrust) / shipMass;
         velocity += acceleration * Time.fixedDeltaTime;
         transform.position += velocity * Time.fixedDeltaTime;
     }
 
+    // aplica a Lei da Atração Universal de Newton: F = G * (M * m) / r^2 para cada astro da cena
     private Vector3 ComputeGravitationalForce(float G, float shipMass)
     {
         Vector3 netForce = Vector3.zero;
@@ -72,23 +78,27 @@ public class SpaceshipController : MonoBehaviour
 
         foreach (CelestialBody body in bodies)
         {
+            // ignora objetos sem massa (como anéis ou nuvens de gás)
             if (body == null || body.Mass <= 0f) continue;
 
+            // vetor que aponta da nave para o centro do astro
             Vector3 direction = body.transform.position - transform.position;
             float distance = direction.magnitude;
 
             if (distance < 0.0001f) continue;
 
-            // limita a distância mínima para evitar aceleração infinita ao atravessar um astro
+            // limita a distância mínima ao raio de segurança para evitar acelerações extremas perto do centro do astro
             float clampedDist = Mathf.Max(distance, minGravityDistance);
             float forceMagnitude = G * (body.Mass * shipMass) / (clampedDist * clampedDist);
 
+            // soma a contribuição vetorial deste astro à força gravitacional total
             netForce += direction.normalized * forceMagnitude;
         }
 
         return netForce;
     }
 
+    // lê os comandos de aceleração frontal/traseira (W/S) e o turbo (Left Shift)
     private Vector3 ComputeThrustForce()
     {
         if (Keyboard.current == null) return Vector3.zero;
@@ -97,16 +107,18 @@ public class SpaceshipController : MonoBehaviour
         if (Keyboard.current.wKey.isPressed) forwardInput += 1f;
         if (Keyboard.current.sKey.isPressed) forwardInput -= 1f;
 
+        // triplica a potência dos propulsores enquanto Left Shift estiver pressionado
         float boost = Keyboard.current.leftShiftKey.isPressed ? 3f : 1f;
 
         return transform.forward * (forwardInput * thrustForce * boost);
     }
 
+    // lê os comandos de orientação da nave nos 3 eixos locais (guinada, arfagem e rolamento)
     private void HandleRotation()
     {
-        float yaw = 0f;   // A / D (esquerda / direita)
-        float pitch = 0f; // Setas Cima / Baixo (nariz cima / baixo)
-        float roll = 0f;  // Q / E (rolamento)
+        float yaw = 0f;   // A / D (guinada: rodar para a esquerda / direita)
+        float pitch = 0f; // Setas Cima / Baixo (arfagem: inclinar nariz para cima / baixo)
+        float roll = 0f;  // Q / E (rolamento: rodar sobre o eixo longitudinal)
 
         if (Keyboard.current.dKey.isPressed) yaw += 1f;
         if (Keyboard.current.aKey.isPressed) yaw -= 1f;
@@ -117,10 +129,12 @@ public class SpaceshipController : MonoBehaviour
         if (Keyboard.current.qKey.isPressed) roll += 1f;
         if (Keyboard.current.eKey.isPressed) roll -= 1f;
 
+        // plica a rotação incremental no referencial local da própria nave
         Vector3 eulerDelta = new Vector3(pitch, yaw, roll) * (rotationSpeed * Time.deltaTime);
         transform.Rotate(eulerDelta, Space.Self);
     }
 
+    // repõe a nave na posição e orientação iniciais, anulando a velocidade acumulada
     public void ResetShip()
     {
         transform.position = initialPosition;

@@ -1,9 +1,10 @@
 using System.Collections.Generic;
 using UnityEngine;
 
+// construtor da cena 3D: instancia os prefabs dos objetos estelares, gera malhas procedurais
+// para os anéis e gere a preservação das fases orbitais entre passos de derivação
 public class SceneBuilder : MonoBehaviour
 {
-
     [Header("Referências")]
     [SerializeField] private TurtleInterpreter turtleInterpreter;
     [SerializeField] private GameObject systemOrigin;
@@ -20,20 +21,20 @@ public class SceneBuilder : MonoBehaviour
     [SerializeField] private GameObject moonPrefab;          // La: Lua
 
     private List<GameObject> spawnedObjects = new List<GameObject>();
-    private Dictionary<int, float> savedOrbitalPhases = new Dictionary<int, float>();
+    private Dictionary<int, float> savedOrbitalPhases = new Dictionary<int, float>(); // guarda a fase atual de cada astro por BodyId
     private System.Random phaseRng;
     private bool useRandomInitialPhase = true;
 
-    // Chamado pelo UIManager/LSystemManager sempre que um novo passo é gerado (Fase 2)
-    // Chamado pelo LSystemTester sempre que um novo passo é gerado (Fase 2)
+    // reconstrói toda a cena 3D a partir da palavra atual do L-System (chamado pelo LSystemTester)
     public void BuildScene(List<Symbol> word, SimulationConfig config, int orbitPhaseSeed = 123, bool useRandomInitialPhase = true)
     {
+        // guarda as posições angulares atuais antes de destruir os objetos antigos, para manter a continuidade das órbitas
         SaveCurrentPhases();
         ClearScene();
 
         if (word == null || word.Count == 0 || config == null) return;
 
-        // Guarda na classe para o SpawnOrbitingBody usar
+        // inicializa o gerador aleatório das fases iniciais com a seed configurada na UI
         this.phaseRng = new System.Random(orbitPhaseSeed);
         this.useRandomInitialPhase = useRandomInitialPhase;
 
@@ -42,19 +43,21 @@ public class SceneBuilder : MonoBehaviour
         if (turtleInterpreter == null)
             turtleInterpreter = GetComponent<TurtleInterpreter>();
 
+        // delega à tartaruga 3D a leitura da palavra e a criação hierárquica dos sistemas de referência
         if (turtleInterpreter != null)
         {
             turtleInterpreter.Interpret(word, config, rootFrame, this);
         }
     }
 
+    // regista qualquer objeto ou referencial criado para ser removido quando se mudar de passo
     public void RegisterSpawnedObject(GameObject obj)
     {
         if (obj != null && !spawnedObjects.Contains(obj))
             spawnedObjects.Add(obj);
     }
 
-    // Chamado pelo TurtleInterpreter sempre que encontra Nv, Eb, Ea, G1, Pc, Pb, Pa, R1, La
+    // ponto de entrada chamado pelo TurtleInterpreter para instanciar o objeto correspondente a cada símbolo estelar
     public Transform SpawnStellarObject(
         Symbol symbol,
         SimulationConfig config,
@@ -97,6 +100,7 @@ public class SceneBuilder : MonoBehaviour
         }
     }
 
+    // instancia uma proto-estrela ou estrela adulta com diâmetro 2*re e associa-lhe massa para a gravidade
     private Transform SpawnStar(GameObject prefab, Symbol symbol, Transform parent, Vector3 localPos, Quaternion localRot, float radius, float mass)
     {
         if (prefab == null) return null;
@@ -104,13 +108,14 @@ public class SceneBuilder : MonoBehaviour
         GameObject star = Instantiate(prefab, parent);
         star.transform.localPosition = localPos;
         star.transform.localRotation = localRot;
-        star.transform.localScale = Vector3.one * (2f * radius);
+        star.transform.localScale = Vector3.one * (2f * radius); // Uma esfera primitiva do Unity tem raio base 0.5 (diâmetro 1)
 
         AttachCelestialBody(star, symbol.Id, symbol.BodyId, mass);
         RegisterSpawnedObject(star);
         return star.transform;
     }
 
+    // instancia a nuvem inicial de gás/poeira e ajusta o raio de emissão do sistema de partículas
     private void SpawnCloud(Transform parent, Vector3 localPos, float radius)
     {
         if (cloudPrefab == null) return;
@@ -128,6 +133,7 @@ public class SceneBuilder : MonoBehaviour
         RegisterSpawnedObject(cloud);
     }
 
+    // cria um anel centrado na origem do referencial atual com raio interior ||t|| e largura radial dg ou dr
     private Transform SpawnRing(string ringName, GameObject materialSourcePrefab, Transform parent, Vector3 turtleLocalPos, Quaternion turtleLocalRot, float ringWidth)
     {
         float innerRadius = turtleLocalPos.magnitude;
@@ -141,6 +147,7 @@ public class SceneBuilder : MonoBehaviour
         MeshFilter meshFilter = ring.AddComponent<MeshFilter>();
         MeshRenderer meshRenderer = ring.AddComponent<MeshRenderer>();
 
+        // reutiliza o material configurado no prefab de referência (gás ou rocha)
         if (materialSourcePrefab != null)
         {
             MeshRenderer sourceRenderer = materialSourcePrefab.GetComponentInChildren<MeshRenderer>();
@@ -150,12 +157,14 @@ public class SceneBuilder : MonoBehaviour
             }
         }
 
+        // gera a geometria circular plana (coroa circular) com 72 segmentos
         meshFilter.mesh = BuildAnnulusMesh(innerRadius, outerRadius, 72);
 
         RegisterSpawnedObject(ring);
         return ring.transform;
     }
 
+    // constrói proceduralmente uma malha de dupla face (superior e inferior) em forma de coroa circular no plano XZ
     private Mesh BuildAnnulusMesh(float innerRadius, float outerRadius, int segments)
     {
         Mesh mesh = new Mesh();
@@ -165,6 +174,7 @@ public class SceneBuilder : MonoBehaviour
         Vector2[] uvs = new Vector2[vertCountPerSide * 2];
         int[] triangles = new int[segments * 12];
 
+        // calcula os vértices interiores e exteriores ao longo dos 360 graus para ambas as faces
         for (int i = 0; i <= segments; i++)
         {
             float t = (float)i / segments;
@@ -175,7 +185,7 @@ public class SceneBuilder : MonoBehaviour
             Vector3 innerPos = new Vector3(cos * innerRadius, 0f, sin * innerRadius);
             Vector3 outerPos = new Vector3(cos * outerRadius, 0f, sin * outerRadius);
 
-            // Face superior (+Y)
+            // face superior (+Y)
             int topIdx = i * 2;
             vertices[topIdx] = innerPos;
             vertices[topIdx + 1] = outerPos;
@@ -184,7 +194,7 @@ public class SceneBuilder : MonoBehaviour
             uvs[topIdx] = new Vector2(0f, t);
             uvs[topIdx + 1] = new Vector2(1f, t);
 
-            // Face inferior (-Y)
+            // face inferior (-Y), garantindo que o anel é visível por baixo
             int botIdx = vertCountPerSide + i * 2;
             vertices[botIdx] = innerPos;
             vertices[botIdx + 1] = outerPos;
@@ -194,6 +204,7 @@ public class SceneBuilder : MonoBehaviour
             uvs[botIdx + 1] = new Vector2(1f, t);
         }
 
+        // liga os vértices adjacentes em pares de triângulos para formar cada setor do anel
         int triIdx = 0;
         for (int i = 0; i < segments; i++)
         {
@@ -232,6 +243,7 @@ public class SceneBuilder : MonoBehaviour
         return mesh;
     }
 
+    // instancia um corpo com órbita (Pc, Pb, Pa ou La), configurando rotação própria, órbita e preservação de fase
     private Transform SpawnOrbitingBody(
         GameObject prefab,
         Symbol symbol,
@@ -243,8 +255,9 @@ public class SceneBuilder : MonoBehaviour
     {
         if (prefab == null) return null;
 
-        // Preserva a fase se este corpo já existia no passo anterior (BodyId),
-        // caso contrário usa a seed aleatória (se ativa) ou a posição base (NaN)
+        // se o astro já existia no passo anterior (BodyId), recupera a sua fase para não dar saltos
+        // se for novo e a fase aleatória estiver ativa, sorteia um ângulo em [0, 2*PI[
+        // caso contrário, mantém NaN para usar a posição exata deixada pela tartaruga (fase zero)
         float phaseToUse = float.NaN;
         if (symbol.BodyId >= 0 && savedOrbitalPhases.TryGetValue(symbol.BodyId, out float previousPhase))
         {
@@ -260,12 +273,14 @@ public class SceneBuilder : MonoBehaviour
         body.transform.localRotation = turtleLocalRot;
         body.transform.localScale = Vector3.one * (2f * radius);
 
+        // converte alpha de rad/s (ficheiro) para graus/s (Unity) na rotação em torno do próprio eixo
         SelfRotationScript selfRot = body.GetComponentInChildren<SelfRotationScript>();
         if (selfRot != null)
         {
             selfRot.SetRotationSpeed(symbol.RotationSpeed * Mathf.Rad2Deg);
         }
 
+        // configura a translação orbital (beta em rad/s) em torno da origem do referencial pai
         OrbitParent orbitComp = body.GetComponent<OrbitParent>();
         if (orbitComp == null)
             orbitComp = body.AddComponent<OrbitParent>();
@@ -277,6 +292,7 @@ public class SceneBuilder : MonoBehaviour
         return body.transform;
     }
 
+    // anexa os metadados físicos (massa para a gravidade da nave) e o BodyId ao GameObject criado
     private void AttachCelestialBody(GameObject obj, string symbolId, int bodyId, float mass)
     {
         CelestialBody cb = obj.GetComponent<CelestialBody>();
@@ -288,6 +304,7 @@ public class SceneBuilder : MonoBehaviour
         cb.Mass = mass;
     }
 
+    // percorre os astros ativos antes da limpeza da cena e guarda a fase angular atual de cada BodyId
     private void SaveCurrentPhases()
     {
         savedOrbitalPhases.Clear();
@@ -306,6 +323,7 @@ public class SceneBuilder : MonoBehaviour
         }
     }
 
+    // destrói todos os objetos e referenciais instanciados no passo anterior
     public void ClearScene()
     {
         foreach (GameObject obj in spawnedObjects)
@@ -316,12 +334,20 @@ public class SceneBuilder : MonoBehaviour
         spawnedObjects.Clear();
     }
 
-    // Métodos mantidos para compatibilidade caso a UI antiga ainda os chame
+    // métodos mantidos para compatibilidade com controlos antigos da UI
     public void SetOrbitRadiusStep(float newStep) { }
     public void SetOrbitSpeed(float newSpeed) { }
+}
 
+// componente leve anexado a cada astro para armazenar a massa (cálculo gravitacional) e o BodyId (preservação de fase)
+public class CelestialBody : MonoBehaviour
+{
+    public string SymbolId;
+    public int BodyId = -1;
+    public float Mass = 0f;
+}
 
-    /*
+/*
     [SerializeField] private float orbitRadiusStep = 5f;
     [SerializeField] private float currentOrbitSpeed = 4f;
 
@@ -614,12 +640,3 @@ public class SceneBuilder : MonoBehaviour
 
     #endregion
     */
-}
-
-// Componente leve anexado a cada astro para guardar a massa (gravidade) e o BodyId (preservação de fase)
-public class CelestialBody : MonoBehaviour
-{
-    public string SymbolId;
-    public int BodyId = -1;
-    public float Mass = 0f;
-}
