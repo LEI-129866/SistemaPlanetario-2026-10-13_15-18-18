@@ -106,6 +106,8 @@ public class RotateCamera : MonoBehaviour
         followSpaceship = follow && spaceshipTarget != null;
     }
 
+    public bool isFollowingSpaceShip() { return followSpaceship; }
+
     // devolve o Transform do alvo atualmente selecionado pela câmara
     private Transform GetActiveTarget()
     {

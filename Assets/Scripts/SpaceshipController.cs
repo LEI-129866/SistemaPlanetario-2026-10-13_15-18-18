@@ -7,6 +7,7 @@ public class SpaceshipController : MonoBehaviour
 {
     [Header("Referências")]
     [SerializeField] private LSystemTester lSystemTester;
+    [SerializeField] private RotateCamera rotateCameraScript;
 
     [Header("Configuração de Voo e Posição Inicial")]
     [SerializeField] private Vector3 initialPosition = new Vector3(0f, 10f, -40f);
@@ -41,7 +42,7 @@ public class SpaceshipController : MonoBehaviour
         }
 
         // atualiza a orientação da nave em função dos comandos de rotação do teclado
-        HandleRotation();
+        if (rotateCameraScript.isFollowingSpaceShip()) { HandleRotation(); }
     }
 
     // usa FixedUpdate para garantir passos de integração física constantes (independentes do FPS)
@@ -59,10 +60,13 @@ public class SpaceshipController : MonoBehaviour
 
         // calcula a resultante das forças gravitacionais exercidas pela estrela, planetas e luas
         Vector3 totalGravityForce = ComputeGravitationalForce(G, shipMass);
+        Debug.Log(totalGravityForce);
         lastGravityForce = totalGravityForce;
 
         // calcula a força de propulsão aplicada pelo jogador
-        Vector3 thrust = ComputeThrustForce();
+        Vector3 thrust = Vector3.zero;
+
+        if (rotateCameraScript.isFollowingSpaceShip() ) { thrust = ComputeThrustForce(); }
 
         // Segunda Lei de Newton (a = F_resultante / m) e integração de Euler para velocidade e posição
         Vector3 acceleration = (totalGravityForce + thrust) / shipMass;
@@ -116,21 +120,20 @@ public class SpaceshipController : MonoBehaviour
     // lê os comandos de orientação da nave nos 3 eixos locais (guinada, arfagem e rolamento)
     private void HandleRotation()
     {
-        float yaw = 0f;   // A / D (guinada: rodar para a esquerda / direita)
-        float pitch = 0f; // Setas Cima / Baixo (arfagem: inclinar nariz para cima / baixo)
+        float yaw = 0f;   // W A S D (guinada: rodar)
         float roll = 0f;  // Q / E (rolamento: rodar sobre o eixo longitudinal)
 
         if (Keyboard.current.dKey.isPressed) yaw += 1f;
         if (Keyboard.current.aKey.isPressed) yaw -= 1f;
 
-        if (Keyboard.current.upArrowKey.isPressed) pitch -= 1f;
-        if (Keyboard.current.downArrowKey.isPressed) pitch += 1f;
+        if (Keyboard.current.upArrowKey.isPressed) yaw -= 1f;
+        if (Keyboard.current.downArrowKey.isPressed) yaw += 1f;
 
         if (Keyboard.current.qKey.isPressed) roll += 1f;
         if (Keyboard.current.eKey.isPressed) roll -= 1f;
 
         // plica a rotação incremental no referencial local da própria nave
-        Vector3 eulerDelta = new Vector3(pitch, yaw, roll) * (rotationSpeed * Time.deltaTime);
+        Vector3 eulerDelta = new Vector3(yaw, yaw, roll) * (rotationSpeed * Time.deltaTime);
         transform.Rotate(eulerDelta, Space.Self);
     }
 
