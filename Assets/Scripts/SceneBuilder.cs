@@ -347,6 +347,9 @@ public class CelestialBody : MonoBehaviour
     public float Mass = 0f;
 }
 
+// -- Código Fase 1 -- //
+
+
 /*
     [SerializeField] private float orbitRadiusStep = 5f;
     [SerializeField] private float currentOrbitSpeed = 4f;

@@ -117,7 +117,7 @@ public class TurtleInterpreter : MonoBehaviour
                     }
                     break;
 
-                // --- Objetos Estelares --- //
+                // --- Objetos Estrelares --- //
                 case "Nv":
                 case "Eb":
                 case "Ea":
