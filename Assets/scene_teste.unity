@@ -6263,6 +6263,10 @@ PrefabInstance:
       propertyPath: m_Name
       value: Spaceship
       objectReference: {fileID: 0}
+    - target: {fileID: 2385871760432961641, guid: c806130e0f9be3945ac6907d74b6cff4, type: 3}
+      propertyPath: scalingMode
+      value: 0
+      objectReference: {fileID: 0}
     - target: {fileID: 4159066707365557569, guid: c806130e0f9be3945ac6907d74b6cff4, type: 3}
       propertyPath: drag
       value: 1
