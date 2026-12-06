@@ -14,7 +14,7 @@ public class UIManager : MonoBehaviour
     [Header("Referências Principais")]
     [SerializeField] private LSystemTester lSystemTester;
     [SerializeField] private SceneBuilder sceneBuilder;
-    [SerializeField] private RotateCamera rotateCamera;
+    [SerializeField] private CameraManager camManager;
     [SerializeField] private SpaceshipController spaceshipController;
 
     [Header("Textos Informativos")]
@@ -122,9 +122,9 @@ public class UIManager : MonoBehaviour
         }
 
         // indica qual é o alvo ativo da câmara (Sistema Planetário ou Nave Espacial)
-        if (cameraButtonText != null && rotateCamera != null)
+        if (cameraButtonText != null && camManager != null)
         {
-            cameraButtonText.text = rotateCamera.IsFollowingSpaceship ? "Camara: Nave" : "Camara: Sistema";
+            cameraButtonText.text = camManager.IsFollowingSpaceship ? "Camara: Nave" : "Camara: Sistema";
         }
 
         // atualiza os dados físicos em tempo real da nave (módulo da velocidade e da força gravitacional)
@@ -170,9 +170,9 @@ public class UIManager : MonoBehaviour
 
     public void OnClickToggleCamera()
     {
-        if (rotateCamera != null)
+        if (camManager != null)
         {
-            rotateCamera.ToggleTarget();
+            camManager.ToggleTarget();
         }
         ClearButtonSelection();
     }
