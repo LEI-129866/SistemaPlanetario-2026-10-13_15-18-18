@@ -72,7 +72,7 @@ public class SpaceshipController : MonoBehaviour
         Vector3 acceleration = (totalGravityForce + thrust) / shipMass;
         velocity += acceleration * Time.fixedDeltaTime;
 
-        // Faz a velocidade decair quando o jogador solta o botão ou quando a força é menor
+        // faz a velocidade cair quando o jogador solta o botão ou quando a força é menor
         if (drag > 0f)
         {
             velocity *= Mathf.Exp(-drag * Time.fixedDeltaTime);
